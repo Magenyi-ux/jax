@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Study Am — PWA STEM Assistant</title>
+<meta name="theme-color" content="#2563eb" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Crect rx='28' width='128' height='128' fill='%232563eb'/%3E%3Ctext x='50%' y='56%' text-anchor='middle' font-family='Arial' font-size='64' fill='white'%3ESA%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f6f7fb; --fg:#151618; --muted:#6b7280; --brand:#2563eb; --brand-2:#1d4ed8;
+    --card:#ffffff; --border:#e5e7eb; --ok:#16a34a; --warn:#f59e0b; --err:#dc2626;
+  }
+  .dark-mode{
+    --bg:#0f1115; --fg:#e5e7eb; --muted:#9ca3af; --brand:#3b82f6; --brand-2:#2563eb;
+    --card:#151a21; --border:#232833; --ok:#22c55e; --warn:#fbbf24; --err:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;
+    background:var(--bg); color:var(--fg); transition:background .25s,color .25s;
+  }
+
+  /* Splash */
+  #splash{position:fixed; inset:0; background:var(--brand); color:#fff; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:2rem; z-index:9999; letter-spacing:.5px}
+  #splash.fade{opacity:0; transition:opacity .6s ease}
+
+  /* Header */
+  header{
+    position:fixed; top:0; left:0; right:0; height:56px; display:flex; align-items:center; justify-content:space-between;
+    padding:0 14px; background:var(--card); border-bottom:1px solid var(--border); z-index:1000;
+  }
+  .brand{display:flex; gap:10px; align-items:center}
+  .hamb{width:36px; height:36px; border-radius:999px; display:grid; place-items:center; border:1px solid var(--border);
+    background:transparent; color:var(--fg); cursor:pointer}
+  .title{font-weight:700; font-size:1.05rem}
+  .status{font-size:.8rem; padding:6px 10px; border-radius:999px; border:1px solid var(--border)}
+
+  /* Drawer */
+  .drawer{position:fixed; top:56px; left:0; bottom:0; width:280px; background:var(--card); border-right:1px solid var(--border);
+    transform:translateX(-100%); transition:transform .25s ease; z-index:900}
+  .drawer.open{transform:none}
+  .menu{list-style:none; margin:0; padding:12px}
+  .menu li{margin:6px 0}
+  .menu a{
+    display:flex; align-items:center; gap:10px; padding:12px 14px; text-decoration:none; color:var(--fg);
+    border:1px solid var(--border); background:var(--card); border-radius:14px;
+  }
+  .menu a:hover{border-color:var(--brand)}
+
+  /* Pages */
+  main{padding:72px 14px 80px; max-width:1050px; margin:0 auto}
+  .page{display:none}
+  .page.active{display:block}
+
+  /* Cards, inputs */
+  .card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:14px}
+  .row{display:flex; gap:10px; flex-wrap:wrap}
+  .row > *{flex:1 1 200px}
+  textarea,input{width:100%; background:transparent; border:1px solid var(--border); color:var(--fg); padding:10px 12px; border-radius:12px; outline:none}
+  textarea{min-height:92px; resize:vertical}
+  label{font-size:.9rem; color:var(--muted)}
+  .btn{appearance:none; border:none; border-radius:14px; padding:10px 14px; background:var(--brand); color:#fff; cursor:pointer; font-weight:600}
+  .btn.secondary{background:transparent; color:var(--fg); border:1px solid var(--border)}
+  .btn.ok{background:var(--ok)} .btn.warn{background:var(--warn)} .btn.err{background:var(--err)}
+  .btn:active{transform:translateY(1px)}
+
+  /* Bubbles & meta */
+  .bubbles{display:flex; flex-direction:column; gap:8px}
+  .bubble{align-self:flex-start; max-width:100%; background:var(--brand); color:#fff; padding:8px 12px; border-radius:18px}
+  .bubble.muted{background:#334155}
+  .bubble.alt{background:#0ea5e9}
+  .small{font-size:.85rem; color:var(--muted)}
+  .pill{display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border:1px solid var(--border); border-radius:999px}
+
+  /* Canvas + toolbar */
+  .canvas-wrap{position:relative}
+  .canvas-toolbar{display:flex; gap:8px; margin-top:8px; align-items:center}
+
+  /* Floating assistant */
+  #fab{
+    position:fixed; right:16px; bottom:16px; width:58px; height:58px; border-radius:999px;
+    display:grid; place-items:center; background:var(--brand); color:#fff; font-weight:800; cursor:pointer; z-index:1000;
+    box-shadow:0 8px 24px rgba(0,0,0,.25);
+  }
+  #assist{
+    position:fixed; right:16px; bottom:86px; width:310px; background:var(--card); border:1px solid var(--border); border-radius:16px;
+    box-shadow:0 10px 28px rgba(0,0,0,.25); display:none; padding:12px; z-index:1000;
+  }
+
+  /* Footer */
+  footer{position:fixed; left:0; right:0; bottom:0; height:44px; display:flex; align-items:center; justify-content:center;
+    background:var(--card); border-top:1px solid var(--border); font-size:.85rem; color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="splash">Study Am</div>
+
+<header>
+  <button class="hamb" id="hamb" aria-label="menu">☰</button>
+  <div class="brand"><div class="title">Study Am</div></div>
+  <div class="status pill" id="net-status">Checking…</div>
+</header>
+
+<nav class="drawer" id="drawer">
+  <ul class="menu">
+    <li><a href="#" data-page="home">🏠 Home (AI)</a></li>
+    <li><a href="#" data-page="calc">∫ Calculus</a></li>
+    <li><a href="#" data-page="phys">⚙️ Physics</a></li>
+    <li><a href="#" data-page="chem">🧪 Chemistry</a></li>
+    <li><a href="#" data-page="math">🧮 Math</a></li>
+    <li><a href="#" data-page="settings">⚙️ Settings</a></li>
+  </ul>
+</nav>
+
+<main>
+  <!-- HOME (AI online/offline) -->
+  <section id="page-home" class="page active">
+    <div class="card">
+      <h2>AI Chat</h2>
+      <p class="small">Online → AI enabled via Groq. Offline → shows placeholder.</p>
+      <div class="row" style="margin-top:8px">
+        <textarea id="ai-input" placeholder="Ask anything…"></textarea>
+      </div>
+      <div class="row">
+        <button class="btn" id="ai-send">Send</button>
+        <button class="btn secondary" id="ai-clear">Clear</button>
+      </div>
+      <div id="ai-out" class="bubbles" style="margin-top:10px"></div>
+      <div id="ai-nf" class="small" style="margin-top:8px; display:none">
+        <span class="pill">🖼️ AI Not Available Offline</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- CALCULUS -->
+  <section id="page-calc" class="page">
+    <div class="card">
+      <h2>Calculus Solver</h2>
+      <p class="small">Enter a function of x, e.g. <code>x^3 - 2x + 5</code> or <code>sin(x) + x^2</code>.</p>
+      <div class="row">
+        <textarea id="f-input" placeholder="f(x) = e.g. x^3 + 2*x^2 - 5*x + 1"></textarea>
+      </div>
+      <div class="row">
+        <label class="pill"><input type="checkbox" id="auto-method"> Don’t know which method</label>
+        <input id="a-bound" placeholder="a (optional for ∫a^b)" />
+        <input id="b-bound" placeholder="b (optional for ∫a^b)" />
+      </div>
+      <div class="row">
+        <button class="btn" id="btn-deriv">Derivative</button>
+        <button class="btn" id="btn-int">Indefinite Integral</button>
+        <button class="btn" id="btn-def">Definite Integral</button>
+        <button class="btn secondary" id="btn-plot">Plot f(x)</button>
+        <button class="btn ok" id="btn-dl">Download Graph</button>
+      </div>
+      <div id="calc-steps" class="bubbles" style="margin-top:10px"></div>
+      <div class="canvas-wrap">
+        <canvas id="calc-canvas" height="320"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- PHYSICS -->
+  <section id="page-phys" class="page">
+    <div class="card">
+      <h2>Physics Solver</h2>
+      <p class="small">Enter numeric formulas, e.g. <code>u=10; a=2; t=3; u*t + 0.5*a*t^2</code> or <code>F=m*a; m=2; a=4; F</code></p>
+      <div class="row">
+        <textarea id="phys-input" placeholder="u=10; a=2; t=3; u*t + 0.5*a*t^2"></textarea>
+      </div>
+      <div class="row">
+        <button class="btn" id="phys-solve">Solve</button>
+      </div>
+      <div id="phys-steps" class="bubbles" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- CHEMISTRY -->
+  <section id="page-chem" class="page">
+    <div class="card">
+      <h2>Chemistry</h2>
+      <p class="small">1) **Molar Mass**: type a formula, e.g. <code>H2O</code>, <code>NaCl</code>, <code>C6H12O6</code><br>2) **Balance**: type reaction, e.g. <code>H2 + O2 -> H2O</code></p>
+      <div class="row">
+        <input id="chem-input" placeholder="H2O  or  H2 + O2 -> H2O" />
+      </div>
+      <div class="row">
+        <button class="btn" id="chem-mass">Molar Mass</button>
+        <button class="btn" id="chem-balance">Balance Reaction</button>
+      </div>
+      <div id="chem-steps" class="bubbles" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- MATH -->
+  <section id="page-math" class="page">
+    <div class="card">
+      <h2>Math Solver</h2>
+      <p class="small">Examples: <code>2+3*4</code>, <code>solve(x^2-5x+6=0, x)</code>, <code>solve(2x+3=11, x)</code></p>
+      <div class="row">
+        <textarea id="math-input" placeholder="e.g. solve(x^2-5x+6=0, x)"></textarea>
+      </div>
+      <div class="row">
+        <button class="btn" id="math-solve">Solve</button>
+      </div>
+      <div id="math-steps" class="bubbles" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="page-settings" class="page">
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="row">
+        <div class="card" style="flex:1">
+          <div class="row" style="align-items:center; justify-content:space-between">
+            <div>
+              <div><strong>Theme</strong></div>
+              <div class="small">Light / Dark</div>
+            </div>
+            <label class="pill"><input type="checkbox" id="theme-toggle"> Dark</label>
+          </div>
+        </div>
+        <div class="card" style="flex:1">
+          <div class="row" style="align-items:center; justify-content:space-between">
+            <div>
+              <div><strong>Clear All</strong></div>
+              <div class="small">Inputs & bubbles</div>
+            </div>
+            <button class="btn err" id="clear-all">🗑️ Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="fab">⋯</div>
+<div id="assist" class="card">
+  <div class="small">Quick tips</div>
+  <div class="bubbles" style="margin-top:6px">
+    <div class="bubble">Calculus: <code>x^3-4x+1</code></div>
+    <div class="bubble alt">Physics: <code>u=5; a=1.2; t=8; u*t+0.5*a*t^2</code></div>
+    <div class="bubble">Chemistry: <code>H2 + O2 -> H2O</code></div>
+    <div class="bubble alt">Math: <code>solve(2x+3=11, x)</code></div>
+  </div>
+</div>
+
+<footer>Study Am — PWA MVP</footer>
+
+<!-- Libraries (CDN). First visit must be online; the SW will cache them for offline use. -->
+<script src="https://cdn.jsdelivr.net/npm/mathjs@11.11.0/lib/browser/math.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+<script>
+/* =========================
+   CONFIG (danger: client-side key)
+   ========================= */
+const GROQ_API_KEY = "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"; // ⚠️ visible to users
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GROQ_MODEL = "llama3-8b-8192";
+
+/* =========================
+   Basic helpers
+   ========================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const bubble = (p, t, cls="") => { const d=document.createElement('div'); d.className="bubble "+cls; d.innerHTML=t; p.appendChild(d); return d; };
+const clearBubbles = p => p.innerHTML="";
+const tryParseFloat = v => { const n=parseFloat(v); return Number.isFinite(n)?n:null; };
+
+/* =========================
+   Splash
+   ========================= */
+window.addEventListener('load', () => {
+  setTimeout(()=>{ $('#splash').classList.add('fade'); setTimeout(()=>{$('#splash').style.display='none'},600)},900);
+});
+
+/* =========================
+   Drawer / Routing
+   ========================= */
+const drawer = $('#drawer');
+$('#hamb').onclick = () => drawer.classList.toggle('open');
+$$('.menu a').forEach(a=>{
+  a.addEventListener('click', e=>{
+    e.preventDefault();
+    drawer.classList.remove('open');
+    const page = a.dataset.page;
+    $$('.page').forEach(p => p.classList.remove('active'));
+    $('#page-'+page).classList.add('active');
+  });
+});
+
+/* =========================
+   Floating assistant
+   ========================= */
+$('#fab').onclick = ()=> {
+  const p = $('#assist');
+  p.style.display = (p.style.display==='block' ? 'none' : 'block');
+};
+
+/* =========================
+   Theme & Clear
+   ========================= */
+const themeToggle = $('#theme-toggle');
+const storedTheme = localStorage.getItem('studyam-theme');
+if(storedTheme === 'dark') { document.body.classList.add('dark-mode'); themeToggle.checked = true; }
+themeToggle?.addEventListener('change', ()=>{
+  document.body.classList.toggle('dark-mode', themeToggle.checked);
+  localStorage.setItem('studyam-theme', themeToggle.checked ? 'dark' : 'light');
+});
+
+$('#clear-all').onclick = ()=>{
+  if(confirm('Clear all inputs & steps?')){
+    $$('textarea, input').forEach(el=>{
+      if(el.id === 'theme-toggle') return;
+      if(el.type==='checkbox') el.checked=false; else el.value='';
+    });
+    $$('.bubbles').forEach(b => b.innerHTML='');
+  }
+};
+
+/* =========================
+   Online/Offline detection
+   ========================= */
+const netStatus = $('#net-status');
+function updateNetStatus(){
+  const on = navigator.onLine;
+  netStatus.textContent = on ? "Online — AI enabled" : "Offline — AI disabled";
+  netStatus.style.borderColor = on ? "var(--ok)" : "var(--warn)";
+}
+window.addEventListener('online', updateNetStatus);
+window.addEventListener('offline', updateNetStatus);
+updateNetStatus();
+
+/* =========================
+   AI Chat (Groq)
+   ========================= */
+const aiOut = $('#ai-out');
+const aiNf  = $('#ai-nf');
+$('#ai-send').onclick = async ()=>{
+  const txt = $('#ai-input').value.trim();
+  if(!txt) return;
+  bubble(aiOut, "You: "+txt, "muted");
+  if(!navigator.onLine){
+    aiNf.style.display='block';
+    bubble(aiOut, "AI unavailable offline. Try again when connected.", "");
+    return;
+  }
+  aiNf.style.display='none';
+  try{
+    const res = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + GROQ_API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [
+          {role:'system', content:'You are a helpful STEM tutor. Show steps clearly and concisely.'},
+          {role:'user', content: txt}
+        ],
+        temperature: 0.2
+      })
+    });
+    if(!res.ok){
+      const t = await res.text();
+      bubble(aiOut, "Error: "+res.status+" — "+t, "");
+      return;
+    }
+    const data = await res.json();
+    const answer = data.choices?.[0]?.message?.content || "(no response)";
+    bubble(aiOut, answer, "");
+  }catch(err){
+    bubble(aiOut, "Request failed: "+err.message, "");
+  }
+};
+$('#ai-clear').onclick = ()=> aiOut.innerHTML="";
+
+/* =========================
+   Calculus
+   ========================= */
+let calcChart = null;
+const calcSteps = $('#calc-steps');
+const calcCanvas = $('#calc-canvas');
+
+function detectMethod(exprStr){
+  if(/[0-9xX]\s*\^\s*\d/.test(exprStr) || /^[\s\d\+\-\*\/x\^\(\)]+$/.test(exprStr)) return "Power rule on polynomial terms";
+  if(/sin|cos|tan|sec|csc|cot/.test(exprStr)) return "Trigonometric rules";
+  if(/exp|e\^|ln|log/.test(exprStr)) return "Exponential/logarithmic rules";
+  return "Numeric approximation or general CAS";
+}
+function derivativeSteps(exprStr){
+  const steps = [];
+  steps.push("Given f(x) = " + exprStr);
+  try{
+    const df = math.derivative(math.parse(exprStr), 'x').toString();
+    const m = detectMethod(exprStr);
+    if(/\^/.test(exprStr)) steps.push("Apply power rule: d/dx[x^n] = n·x^(n-1)");
+    if(/sin/.test(exprStr)) steps.push("d/dx[sin x] = cos x");
+    if(/cos/.test(exprStr)) steps.push("d/dx[cos x] = -sin x");
+    if(/exp|e\^/.test(exprStr)) steps.push("d/dx[e^x] = e^x");
+    if(/ln|log/.test(exprStr)) steps.push("d/dx[ln x] = 1/x");
+    steps.push("Differentiate each term and sum the results.");
+    steps.push("Final derivative: f'(x) = " + df);
+    return {ok:true, steps};
+  }catch(err){
+    return {ok:false, steps:["Could not symbolically differentiate; error: "+err.message]};
+  }
+}
+function integralPolySteps(exprStr){
+  const steps = [];
+  steps.push("Given f(x) = " + exprStr);
+  steps.push("Using power rule: ∫ x^n dx = x^(n+1)/(n+1) + C, (n ≠ -1)");
+  try{
+    const F = math.integral(exprStr, 'x').toString();
+    steps.push("Integrate each term and add constant C.");
+    steps.push("Final result: ∫ f(x) dx = " + F + " + C");
+    return {ok:true, steps};
+  }catch(err){
+    return {ok:false, steps:["Could not integrate symbolically; error: "+err.message]};
+  }
+}
+function numericDefiniteIntegral(exprStr, a, b){
+  const f = x => math.evaluate(exprStr, {x});
+  const n = 400; // Simpson's n (even)
+  const h = (b - a) / n;
+  let s = f(a) + f(b);
+  for(let i=1;i<n;i++){
+    const x = a + i*h;
+    s += f(x) * (i%2===0?2:4);
+  }
+  return s*h/3;
+}
+function plotExpr(exprStr){
+  const expr = math.parse(exprStr);
+  const xs=[], ys=[];
+  for(let x=-10; x<=10; x+=0.05){
+    let y=null; try{ y = expr.evaluate({x}); }catch(e){ y = null; }
+    xs.push(x); ys.push(y);
+  }
+  if(calcChart) calcChart.destroy();
+  calcChart = new Chart(calcCanvas, {
+    type:'line',
+    data:{ labels: xs, datasets:[{label:'f(x)', data: ys, borderColor:'#3b82f6', borderWidth:2, pointRadius:0, spanGaps:true}] },
+    options:{
+      responsive:true,
+      interaction:{mode:'index', intersect:false},
+      scales:{ x:{ title:{display:true, text:'x'} }, y:{ title:{display:true, text:'f(x)'} } }
+    }
+  });
+}
+
+$('#btn-plot').onclick = ()=>{
+  try{
+    const f = $('#f-input').value;
+    if(!f.trim()) return alert("Enter f(x) first.");
+    plotExpr(f);
+    bubble(calcSteps, "Plotted f(x) from -10 to 10.", "muted");
+  }catch(err){ bubble(calcSteps, "Plot error: "+err.message, "muted"); }
+};
+$('#btn-dl').onclick = ()=>{
+  const link = document.createElement('a');
+  link.href = calcCanvas.toDataURL('image/png');
+  link.download = 'studyam_calculus_graph.png';
+  link.click();
+};
+$('#btn-deriv').onclick = ()=>{
+  clearBubbles(calcSteps);
+  const f = $('#f-input').value.trim();
+  const auto = $('#auto-method').checked;
+  const r = derivativeSteps(f);
+  r.steps.forEach((s,i)=> bubble(calcSteps, (i===r.steps.length-1?("✅ "+s):s), i===r.steps.length-1?"":"alt"));
+  if(auto) bubble(calcSteps, "Helper: "+detectMethod(f), "muted");
+  try{ plotExpr(f); }catch{}
+};
+$('#btn-int').onclick = ()=>{
+  clearBubbles(calcSteps);
+  const f = $('#f-input').value.trim();
+  const auto = $('#auto-method').checked;
+  const r = integralPolySteps(f);
+  r.steps.forEach((s,i)=> bubble(calcSteps, (i===r.steps.length-1?("✅ "+s):s), i===r.steps.length-1?"":"alt"));
+  if(auto) bubble(calcSteps, "Helper: "+detectMethod(f), "muted");
+  try{ plotExpr(f); }catch{}
+};
+$('#btn-def').onclick = ()=>{
+  clearBubbles(calcSteps);
+  const f = $('#f-input').value.trim();
+  const a = tryParseFloat($('#a-bound').value);
+  const b = tryParseFloat($('#b-bound').value);
+  if(a===null || b===null){ bubble(calcSteps, "Please provide numeric bounds a and b.", ""); return; }
+  try{
+    bubble(calcSteps, "Compute ∫["+a+", "+b+"] f(x) dx for f(x) = "+f, "alt");
+    const val = numericDefiniteIntegral(f, a, b);
+    bubble(calcSteps, "✅ Approximate value (Simpson): " + val, "");
+  }catch(err){ bubble(calcSteps, "Error: "+err.message, ""); }
+};
+
+/* =========================
+   Physics
+   ========================= */
+$('#phys-solve').onclick = ()=>{
+  const out = $('#phys-steps'); clearBubbles(out);
+  const txt = $('#phys-input').value.trim();
+  if(!txt){ bubble(out, "Enter a formula or assignments (e.g. u=10; a=2; t=3; u*t+0.5*a*t^2)", ""); return; }
+  try{
+    const parts = txt.split(';').map(s=>s.trim()).filter(Boolean);
+    const scope = {};
+    for(let i=0;i<parts.length;i++){
+      const p = parts[i];
+      if(p.includes('=')){
+        const [lhs, rhs] = p.split('=');
+        const name = lhs.trim();
+        const val = math.evaluate(rhs, scope);
+        scope[name] = val;
+        bubble(out, `Set ${name} = ${val}`, "alt");
+      }else{
+        const val = math.evaluate(p, scope);
+        bubble(out, `✅ Result: ${p} = ${val}`, "");
+      }
+    }
+    if(parts.length===1 && !parts[0].includes('=')){
+      bubble(out, "Tip: You can chain assignments with semicolons.", "muted");
+    }
+  }catch(err){
+    bubble(out, "Error: "+err.message, "");
+  }
+};
+
+/* =========================
+   Chemistry (molar mass + mini balancer)
+   ========================= */
+const ATOMIC_WEIGHTS = {
+  H:1.008, He:4.0026, Li:6.94, Be:9.0122, B:10.81, C:12.01, N:14.007, O:15.999, F:18.998, Ne:20.180,
+  Na:22.990, Mg:24.305, Al:26.982, Si:28.085, P:30.974, S:32.06, Cl:35.45, K:39.098, Ar:39.948, Ca:40.078,
+  Fe:55.845, Cu:63.546, Zn:65.38, Ag:107.868, I:126.904, Ba:137.327, Hg:200.592, Pb:207.2
+};
+function parseFormula(formula){
+  let i=0;
+  function parseUnit(){
+    if(formula[i]==='('){
+      i++; const sub = parseSeq();
+      if(formula[i]!==')') throw new Error("Unmatched ( in "+formula);
+      i++;
+      let num=""; while(i<formula.length && /[0-9]/.test(formula[i])) num+=formula[i++];
+      const mul = num? parseInt(num):1;
+      const out={}; for(const k in sub){ out[k]=(out[k]||0)+sub[k]*mul; }
+      return out;
+    }else{
+      if(!/[A-Z]/.test(formula[i])) throw new Error("Bad element at pos "+i);
+      let sym=formula[i++]; if(i<formula.length && /[a-z]/.test(formula[i])) sym+=formula[i++];
+      let num=""; while(i<formula.length && /[0-9]/.test(formula[i])) num+=formula[i++];
+      const cnt = num? parseInt(num):1;
+      return {[sym]:cnt};
+    }
+  }
+  function merge(a,b){ const o={...a}; for(const k in b){ o[k]=(o[k]||0)+b[k]; } return o; }
+  function parseSeq(){ let out={}; while(i<formula.length && formula[i]!==')'){ out = merge(out, parseUnit()); } return out; }
+  const res = parseSeq(); if(i!==formula.length) throw new Error("Parse error near "+i); return res;
+}
+function molarMass(formula){
+  const counts = parseFormula(formula);
+  let m=0, detail=[];
+  for(const el in counts){
+    const w = ATOMIC_WEIGHTS[el]; if(!w) throw new Error("Unknown element: "+el);
+    const part = w*counts[el]; detail.push(`${el}${counts[el]===1?"":counts[el]}: ${w}×${counts[el]} = ${part.toFixed(3)}`);
+    m += part;
+  }
+  return {mass:m, detail};
+}
+function splitReaction(rx){ const [L,R] = rx.split('->').map(s=>s.trim()); if(!R) throw new Error("Use '->'"); return {left:L.split('+').map(s=>s.trim()), right:R.split('+').map(s=>s.trim())}; }
+function uniqueElements(species){ const set=new Set(); species.forEach(s=>{ const c=parseFormula(s); Object.keys(c).forEach(k=>set.add(k)); }); return Array.from(set); }
+function buildMatrix(left,right,elems){
+  const m=elems.length, n=left.length+right.length; const A=Array.from({length:m},()=>Array(n).fill(0));
+  elems.forEach((el,r)=>{
+    left.forEach((sp,c)=>{ A[r][c]=(parseFormula(sp)[el]||0); });
+    right.forEach((sp,j)=>{ A[r][left.length+j]=-(parseFormula(sp)[el]||0); });
+  });
+  return A;
+}
+function gcd(a,b){ return b?gcd(b, a%b):Math.abs(a); }
+function lcm(a,b){ return Math.abs(a*b)/gcd(a,b); }
+function scaleToIntegers(vec){
+  const dens = vec.map(v=> math.fraction(v).d);
+  const L = dens.reduce((acc,d)=>lcm(acc,d),1);
+  const ints = vec.map(v=> Math.round(math.multiply(v,L)));
+  const g = ints.reduce((acc,v)=>gcd(acc,v), Math.abs(ints[0]));
+  return ints.map(v=> v/g);
+}
+function nullspaceSolve(A){
+  const M = math.matrix(A);
+  const svd = math.svd(M);
+  const V = svd.V;
+  const last = V.subset(math.index(math.range(0, V.size()[0]), V.size()[1]-1));
+  const vec = last.toArray();
+  return scaleToIntegers(vec);
+}
+function balanceReaction(rx){
+  const {left,right} = splitReaction(rx);
+  const elems = uniqueElements(left.concat(right));
+  const A = buildMatrix(left,right,elems);
+  let coeffs = nullspaceSolve(A);
+  if(coeffs.some(c=>c<0)) coeffs = coeffs.map(c=>-c);
+  const L = left.map((s,i)=> (coeffs[i]===1?"":coeffs[i]+" ")+s).join(" + ");
+  const R = right.map((s,j)=> { const k=coeffs[left.length+j]; return (k===1?"":k+" ")+s; }).join(" + ");
+  return L + " -> " + R;
+}
+$('#chem-mass').onclick = ()=>{
+  const out = $('#chem-steps'); clearBubbles(out);
+  const input = $('#chem-input').value.trim();
+  if(!input) return bubble(out, "Enter a formula like H2O or C6H12O6", "");
+  try{
+    const calc = molarMass(input);
+    bubble(out, "Components:", "alt");
+    calc.detail.forEach(d=> bubble(out, d, "muted"));
+    bubble(out, "✅ Molar mass: " + calc.mass.toFixed(3) + " g/mol", "");
+  }catch(err){ bubble(out, "Error: "+err.message, ""); }
+};
+$('#chem-balance').onclick = ()=>{
+  const out = $('#chem-steps'); clearBubbles(out);
+  const rx = $('#chem-input').value.trim();
+  if(!rx.includes('->')) return bubble(out, "Type a reaction like: H2 + O2 -> H2O", "");
+  try{ bubble(out, "✅ Balanced: " + balanceReaction(rx), ""); }
+  catch(err){ bubble(out, "Error: "+err.message, ""); }
+};
+
+/* =========================
+   Math
+   ========================= */
+$('#math-solve').onclick = ()=>{
+  const out = $('#math-steps'); clearBubbles(out);
+  const text = $('#math-input').value.trim();
+  if(!text) return;
+  try{
+    if(/^solve\s*\(/i.test(text)){
+      const val = math.evaluate(text);
+      bubble(out, "✅ Solution: " + JSON.stringify(val), "");
+      return;
+    }
+    const val = math.evaluate(text);
+    bubble(out, "✅ Result: " + val, "");
+  }catch(err){
+    bubble(out, "Error: "+err.message, "");
+    bubble(out, "Tip: try solve(2x+3=11, x) or solve(x^2-5x+6=0, x)", "muted");
+  }
+};
+
+/* =========================
+   Physics bindings
+   ========================= */
+$('#phys-solve').onclick = ()=>{
+  const out = $('#phys-steps'); clearBubbles(out);
+  const txt = $('#phys-input').value.trim();
+  if(!txt){ bubble(out, "Enter a formula or assignments (e.g. u=10; a=2; t=3; u*t+0.5*a*t^2)", ""); return; }
+  try{
+    const parts = txt.split(';').map(s=>s.trim()).filter(Boolean);
+    const scope = {};
+    for(const p of parts){
+      if(p.includes('=')){
+        const [lhs, rhs] = p.split('=');
+        const name = lhs.trim();
+        const val = math.evaluate(rhs, scope);
+        scope[name]=val; bubble(out, `Set ${name} = ${val}`, "alt");
+      }else{
+        const val = math.evaluate(p, scope);
+        bubble(out, `✅ Result: ${p} = ${val}`, "");
+      }
+    }
+  }catch(err){ bubble(out, "Error: "+err.message, ""); }
+};
+
+/* =========================
+   Calculus UI bindings
+   ========================= */
+const calcStepsEl = $('#calc-steps');
+$('#btn-plot').disabled = false;
+$('#btn-dl').disabled = false;
+
+/* =========================
+   PWA: Manifest + Service Worker (all inline)
+   ========================= */
+(function registerPWA(){
+  // Build icon PNGs as blobs (from <canvas>) so manifest can reference them
+  function makePng(size, text){
+    const c = document.createElement('canvas'); c.width=c.height=size;
+    const g = c.getContext('2d');
+    g.fillStyle = '#2563eb'; g.fillRect(0,0,size,size);
+    g.fillStyle = '#fff'; g.font = (size*0.44)+'px Arial'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(text, size/2, size/2+size*0.02);
+    return new Promise(res=> c.toBlob(b=> res(b), 'image/png'));
+  }
+  Promise.all([makePng(192,'SA'), makePng(512,'SA')]).then(([b192, b512])=>{
+    const icon192 = URL.createObjectURL(b192);
+    const icon512 = URL.createObjectURL(b512);
+    const manifest = {
+      name: "Study Am — PWA",
+      short_name: "StudyAm",
+      start_url: "/",
+      display: "standalone",
+      background_color: "#ffffff",
+      theme_color: "#2563eb",
+      icons: [
+        { src: icon192, sizes: "192x192", type: "image/png" },
+        { src: icon512, sizes: "512x512", type: "image/png" }
+      ]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], {type:'application/manifest+json'});
+    const manifestURL = URL.createObjectURL(manifestBlob);
+    const link = document.createElement('link');
+    link.rel='manifest'; link.href=manifestURL; document.head.appendChild(link);
+  });
+
+  // Service worker script
+  const sw = `
+    const CACHE = 'studyam-cache-v2';
+    const ASSETS = [
+      '/', 
+      // The current file (index.html) may resolve as '/', which the SW can cache upon first fetch.
+      'https://cdn.jsdelivr.net/npm/mathjs@11.11.0/lib/browser/math.js',
+      'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js'
+    ];
+    self.addEventListener('install', e=>{
+      e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(url=>new Request(url, {mode:"no-cors"})))));
+      self.skipWaiting();
+    });
+    self.addEventListener('activate', e=>{
+      e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));
+      self.clients.claim();
+    });
+    self.addEventListener('fetch', e=>{
+      const req = e.request;
+      // Network-first for AI calls, cache-first for assets
+      const isApi = req.url.includes('api.groq.com');
+      if(isApi){
+        e.respondWith(fetch(req).catch(()=> new Response(JSON.stringify({error:"offline"}), {status:503, headers:{'Content-Type':'application/json'}})));
+        return;
+      }
+      e.respondWith(
+        caches.match(req, {ignoreSearch:true}).then(cached=>{
+          if(cached) return cached;
+          return fetch(req).then(resp=>{
+            const clone = resp.clone();
+            caches.open(CACHE).then(c=> c.put(req, clone)).catch(()=>{});
+            return resp;
+          }).catch(()=> cached || new Response('Offline', {status:503}));
+        })
+      );
+    });
+  `;
+  if('serviceWorker' in navigator){
+    const swUrl = URL.createObjectURL(new Blob([sw], {type:'text/javascript'}));
+    navigator.serviceWorker.register(swUrl).catch(console.error);
+  }
+})();
+
+/* =========================
+   Net badge initial
+   ========================= */
+updateNetStatus();
+</script>
+</body>
+</html>
